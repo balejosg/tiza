@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from tiza import contenido, tipos
+from tiza.colocacion import SEPARADOR_RUTA  # «PRIMERA EVALUACIÓN / Tareas»
 from tiza.contenido import Documento, ErrorContenido
 from tiza.escritura import ErrorEscritura
 from tiza.escritura.relleno import cargar_yaml_sin_alias, dentro_de_la_carpeta
@@ -33,7 +34,10 @@ __all__ = [
     "Hallazgo",
     "MAX_ENTRADAS",
     "Referencia",
+    "SEPARADOR_RUTA",
     "cargar_ponderacion",
+    "categorias_nombradas",
+    "nombres_a_leer",
     "comprobar_contra_calificador",
     "es_ponderacion",
 ]
@@ -412,6 +416,37 @@ def _sin_ciclos(lector: _LectorPonderacion, esquema: EsquemaPonderacion) -> None
                 pila.append((padre, iter(padres[padre])))
 
 
+def categorias_nombradas(referencia: str, rutas: Sequence[Sequence[str]]) -> list[int]:
+    """Los índices de ``rutas`` (los nombres de cada categoría, de arriba abajo) que nombra ``referencia``.
+
+    Primero, las que se llaman exactamente así. Si no hay ninguna y ``referencia`` lleva
+    ``SEPARADOR_RUTA``, se lee como una ruta «Padre / Hija»: valen las categorías cuyos últimos
+    nombres son esos, en ese orden (no hace falta empezar en la raíz). Así dos «Tareas» de
+    evaluaciones distintas se distinguen y un nombre que lleva « / » sigue valiendo tal cual.
+    """
+    exactas = [i for i, ruta in enumerate(rutas) if ruta and ruta[-1] == referencia]
+    if exactas or SEPARADOR_RUTA not in referencia:
+        return exactas
+    partes = [parte.strip() for parte in referencia.split(SEPARADOR_RUTA)]
+    if any(not parte for parte in partes):
+        return []
+    largo = len(partes)
+    return [
+        i
+        for i, ruta in enumerate(rutas)
+        if len(ruta) >= largo and [n.strip() for n in ruta[-largo:]] == partes
+    ]
+
+
+def nombres_a_leer(referencia: str) -> tuple[str, ...]:
+    """Los nombres del aula que pueden ser la categoría de ``referencia``: el texto entero y,
+    si es una ruta, su último nombre (la categoría; su padre se lee con ella)."""
+    if SEPARADOR_RUTA not in referencia:
+        return (referencia,)
+    ultimo = referencia.split(SEPARADOR_RUTA)[-1].strip()
+    return (referencia, ultimo) if ultimo else (referencia,)
+
+
 # --- Lo que solo se sabe con el calificador del aula (lo conectará T8 al fichero de estado) ---
 
 
@@ -424,6 +459,7 @@ class CategoriaAula:
     actividades: tuple[tuple[str, str, str], ...] = ()  # (tipo, nombre, sección)
     elementos: tuple[str, ...] = ()  # elementos manuales, por nombre
     subcategorias: tuple[str, ...] = ()  # por nombre
+    ruta: tuple[str, ...] = ()  # los nombres desde debajo del curso hasta ella; vacía si no se sabe
 
 
 @dataclass(frozen=True)
@@ -461,12 +497,19 @@ def comprobar_contra_calificador(
     def categoria(nombre: str, ruta: str) -> CategoriaAula | None:
         if nombre in nuevos:
             return None
-        coincidencias = [c for c in calificador.categorias if c.nombre == nombre]
+        indices = categorias_nombradas(
+            nombre, [c.ruta or (c.nombre,) for c in calificador.categorias]
+        )
+        coincidencias = [calificador.categorias[i] for i in indices]
         if not coincidencias:
             hallazgos.append(Hallazgo("CATEGORIA_AUSENTE", f"{ruta}: no hay «{nombre}» en el aula"))
         elif len(coincidencias) > 1:
             hallazgos.append(
-                Hallazgo("CATEGORIA_AMBIGUA", f"{ruta}: hay varias «{nombre}» en el aula")
+                Hallazgo(
+                    "CATEGORIA_AMBIGUA",
+                    f"{ruta}: hay varias «{nombre}» en el aula: nómbrala con su ruta, "
+                    f"«Padre{SEPARADOR_RUTA}Hija»",
+                )
             )
         else:
             return coincidencias[0]

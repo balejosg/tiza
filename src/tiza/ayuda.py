@@ -37,7 +37,7 @@ MENSAJES: dict[str, str] = {
     "PORCENTAJES_SUPERAN_100": "Los porcentajes de una lista de «elementos» de ponderacion.yaml suman más de 100. Ajústalos para que sumen 100 o menos.",
     "NO_CALIFICABLE": "Un fichero o una actividad de ponderacion.yaml no tiene nota en el aula (una página, una etiqueta, una encuesta o un H5P sin nota). Nombra una tarea, un cuestionario o un H5P con nota.",
     "CATEGORIA_AUSENTE": "Una categoría de ponderacion.yaml no existe en el calificador del aula. Copia su nombre exacto de «tiza estructura --calificador».",
-    "CATEGORIA_AMBIGUA": "Hay varias categorías del calificador con el mismo nombre y tiza no sabe cuál es. Renombra una en el aula.",
+    "CATEGORIA_AMBIGUA": "Hay varias categorías del calificador con el mismo nombre y tiza no sabe cuál es. Nómbrala con su ruta, por ejemplo «PRIMERA EVALUACIÓN / Tareas» (la `ruta` de `.tiza/estructura.json`, unida con « / »), o renombra una en el aula.",
     "ELEMENTO_AUSENTE": "Un elemento manual de ponderacion.yaml no existe en el calificador del aula. Copia su nombre exacto.",
     "ELEMENTO_AMBIGUO": "Hay varios elementos manuales con el mismo nombre. Renombra uno en el aula.",
     "ACTIVIDAD_PENDIENTE": "Una actividad de ponderacion.yaml aún no está publicada en el aula (o no tiene elemento en el calificador). Publícala y vuelve a intentarlo.",

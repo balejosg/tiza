@@ -290,6 +290,10 @@ ponderacion:
 - **Nombra lo que hay**, con los nombres exactos: `tiza estructura --calificador` deja en
   `.tiza/estructura.json` las categorías, sus métodos y sus hijos con el porcentaje efectivo.
   Si el fichero no trae el calificador, pide `tiza estructura --calificador`.
+- **Dos categorías con el mismo nombre** (por ejemplo, «Tareas» en cada evaluación): nómbrala
+  por su ruta, los nombres de su `ruta` en `estructura.json` unidos con « / »:
+  `categoria: "PRIMERA EVALUACIÓN / Tareas"`. Vale en `categoria`, `dentro_de` y
+  `{categoria: …}`, y basta con el final que la distingue. Sin ruta da `CATEGORIA_AMBIGUA`.
 - **Solo se toca lo nombrado**: tiza crea la subcategoría nueva dentro de una que ya existe
   (`dentro_de`, nunca en la raíz), mete ahí las actividades y fija método y pesos. Lo que no
   nombras no cambia; lo que sale de una categoría se ve en el antes/después.

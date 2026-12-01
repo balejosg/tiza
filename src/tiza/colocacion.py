@@ -37,6 +37,21 @@ CERRADA = "CERRADA"
 NUEVA = -1  # base de las claves de las actividades aún no creadas: -1, -2, …
 
 
+SEPARADOR_RUTA = " / "  # «PRIMERA EVALUACIÓN / Tareas»
+
+
+def nombre_que_distingue(ruta: Sequence[str], otras: Sequence[Sequence[str]]) -> str:
+    """El final más corto de ``ruta`` (los nombres de arriba abajo) que no acaba igual que
+    ninguna de ``otras``, unido con ``SEPARADOR_RUTA``: el nombre solo si no se repite.
+
+    Es lo que ve el docente cuando dos categorías se llaman igual («Ev1 / Tareas»)."""
+    for largo in range(1, len(ruta) + 1):
+        final = tuple(ruta[-largo:])
+        if all(tuple(otra[-largo:]) != final for otra in otras):
+            return SEPARADOR_RUTA.join(final)
+    return SEPARADOR_RUTA.join(ruta)
+
+
 @dataclass(frozen=True)
 class FilaNota:
     """Una fila del calificador: una categoría o un elemento de nota."""
@@ -73,6 +88,31 @@ class ArbolNotas:
             if fila.cmid == cmid:
                 return fila
         return None
+
+    def _ruta(self, eid: str) -> tuple[str, ...]:
+        """Los nombres de las categorías hasta ``eid``, sin la raíz del curso."""
+        nombres: list[str] = []
+        vistos: set[str] = set()
+        fila = self.fila(eid)
+        while fila is not None and fila.padre is not None and fila.eid not in vistos:
+            vistos.add(fila.eid)
+            nombres.append(fila.nombre)
+            fila = self.fila(fila.padre)
+        return tuple(reversed(nombres))
+
+    def nombre_visible(self, eid: str) -> str:
+        """El nombre para el docente: con la ruta si otra categoría se llama igual."""
+        fila = self.fila(eid)
+        if fila is None:
+            return ""
+        if fila.cmid is not None or not fila.eid.startswith("cg") or fila.padre is None:
+            return fila.nombre
+        otras = [
+            self._ruta(f.eid)
+            for f in self.filas
+            if f.eid != eid and f.eid.startswith("cg") and f.nombre == fila.nombre
+        ]
+        return nombre_que_distingue(self._ruta(eid), otras)
 
 
 @dataclass(frozen=True)
@@ -142,10 +182,10 @@ def colocar(
             colocadas.add(cmid)
             continue
         if destino_fila.bloqueada:
-            sin_colocar.append(SinColocar(cmid, CERRADA, destino_fila.nombre))
+            sin_colocar.append(SinColocar(cmid, CERRADA, arbol.nombre_visible(destino)))
             continue
         if origen is not None and origen.bloqueada:
-            sin_colocar.append(SinColocar(cmid, CERRADA, origen.nombre))
+            sin_colocar.append(SinColocar(cmid, CERRADA, arbol.nombre_visible(origen.eid)))
             continue
         movimientos.append(
             MovimientoNota(
@@ -153,8 +193,12 @@ def colocar(
                 eid=fila.eid,
                 categoria=destino,
                 despues_de=despues,
-                nombre_categoria=destino_fila.nombre,
-                desde=origen.nombre if origen is not None and origen.padre is not None else None,
+                nombre_categoria=arbol.nombre_visible(destino),
+                desde=(
+                    arbol.nombre_visible(origen.eid)
+                    if origen is not None and origen.padre is not None
+                    else None
+                ),
             )
         )
         filas = _mover(filas, fila, destino, despues)
@@ -224,7 +268,7 @@ def reordenar(
                     eid=fila.eid,
                     categoria=categoria.eid,
                     despues_de=actual[nueva - 1] if nueva > 0 else None,
-                    nombre_categoria=categoria.nombre,
+                    nombre_categoria=arbol.nombre_visible(categoria.eid),
                     desde=None,
                 )
             )

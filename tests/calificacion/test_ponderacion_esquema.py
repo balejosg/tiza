@@ -457,6 +457,28 @@ def test_contra_el_calificador_categorias(tmp_path: Path) -> None:
     assert codigos(texto, tmp_path) == []
 
 
+def test_contra_el_calificador_una_categoria_repetida_se_nombra_por_su_ruta(
+    tmp_path: Path,
+) -> None:
+    aula = CalificadorAula(
+        (
+            CategoriaAula("PRIMERA", "natural", subcategorias=("Tareas",), ruta=("PRIMERA",)),
+            CategoriaAula("Tareas", "natural", elementos=("A",), ruta=("PRIMERA", "Tareas")),
+            CategoriaAula("SEGUNDA", "natural", subcategorias=("Tareas",), ruta=("SEGUNDA",)),
+            CategoriaAula("Tareas", "natural", elementos=("B",), ruta=("SEGUNDA", "Tareas")),
+        )
+    )
+
+    def con(nombre: str) -> list[str]:
+        texto = "ponderacion:\n" + existente("      - {elemento: A, porcentaje: 10}\n", nombre)
+        return [h.codigo for h in comprobar_contra_calificador(esquema(tmp_path, texto), aula)]
+
+    assert con("Tareas") == ["CATEGORIA_AMBIGUA"]
+    assert con("PRIMERA / Tareas") == []
+    assert con("SEGUNDA / Tareas") == []
+    assert con("TERCERA / Tareas") == ["CATEGORIA_AUSENTE"]
+
+
 def test_contra_el_calificador_actividades_y_elementos(tmp_path: Path) -> None:
     texto = "ponderacion:\n" + nueva(
         "      - {actividad: Práctica, tipo: tarea, seccion: PRIMERA, peso: 1}\n"

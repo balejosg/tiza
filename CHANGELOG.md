@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Mientras la versión mayor sea 0, un cambio de versión menor puede romper algo:
 se avisa aquí con **Cambia**.
 
+## Sin publicar
+
+### Arreglado
+- **`ponderacion.yaml` distingue las categorías con el mismo nombre.** Si hay una «Tareas» dentro de «Primera evaluación» y otra dentro de «Segunda evaluación», se nombra cada una por su ruta: `categoria: "PRIMERA EVALUACIÓN / Tareas"` (también en `dentro_de` y en `{categoria: …}`). Antes solo se podía renombrar una en el aula (`CATEGORIA_AMBIGUA`). La confirmación enseña la ruta de las categorías con el nombre repetido (también la de `tiza publicar` cuando la nota sigue a su sección: «se mueve a SEGUNDA EVALUACIÓN / Tareas»), y `tiza estructura --calificador` deja en `estructura.json` la `ruta` de cada categoría.
+
 ## 0.51.1 — 2026-11-27
 
 ### Arreglado

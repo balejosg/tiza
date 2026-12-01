@@ -320,6 +320,21 @@ def test_estructura_v3_admite_el_calificador_opcional():
     validar_estructura(datos)
 
 
+def test_la_categoria_admite_su_ruta_de_nombres():
+    datos = {
+        "version": 3,
+        "generado": "2026-10-03T10:00:00+00:00",
+        "cursos": {"pruebas": {**_curso(1234), "calificador": _calificador_de_ejemplo()}},
+    }
+    categoria = datos["cursos"]["pruebas"]["calificador"]["categorias"][0]
+    categoria["ruta"] = ["PRIMERA EVALUACIÓN"]
+    validar_estructura(datos)
+    for mala in ([], "PRIMERA EVALUACIÓN", [3], ["a\u202eb"]):
+        categoria["ruta"] = mala
+        with pytest.raises(ErrorInforme):
+            validar_estructura(datos)
+
+
 def test_la_v3_no_admite_ningun_campo_de_nota():
     datos = {
         "version": 3,

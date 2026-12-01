@@ -1473,3 +1473,99 @@ def test_los_no_nombrados_no_reciben_ninguna_operacion_en_media_ponderada_ni_nat
         plan = planear(esquema, a)
         tocados = {o.eid for o in plan.operaciones if o.tipo != "crear"}
         assert not tocados & {"ig15", "ig16", "ig17", "ig20", "ig21", "ig22"}
+
+
+# --- categorías con el mismo nombre: se nombran con su ruta «Padre / Hija» ---
+
+SEGUNDA = "SEGUNDA EVALUACIÓN"
+
+
+def aula_con_dos_tareas() -> ArbolPonderacion:
+    """Dos «Tareas»: una en la primera evaluación (cg4) y otra en la segunda (cg5)."""
+    return arbol(
+        categoria("cg2", PRIMERA),
+        categoria("cg3", SEGUNDA),
+        categoria("cg4", "Tareas", padre="cg2"),
+        nodo("ig41", "Práctica 1", padre="cg4"),
+        nodo("ig42", "Práctica 2", padre="cg4"),
+        categoria("cg5", "Tareas", padre="cg3"),
+        nodo("ig51", "Práctica 3", padre="cg5"),
+        nodo("ig52", "Práctica 4", padre="cg5"),
+    )
+
+
+def sobre_tareas(nombre: str) -> EsquemaPonderacion:
+    hijos = ("Práctica 3", "Práctica 4") if SEGUNDA in nombre else ("Práctica 1", "Práctica 2")
+    return EsquemaPonderacion(
+        (existente(nombre, (elemento("elemento", hijos[0], porcentaje=70),)),)
+    )
+
+
+def test_una_categoria_repetida_sin_ruta_es_ambigua():
+    a = aula_con_dos_tareas()
+    with pytest.raises(ErrorPonderacion) as error:
+        planear(sobre_tareas("Tareas"), a)
+    assert error.value.codigo == "CATEGORIA_AMBIGUA"
+    assert "Padre / Hija" in error.value.detalle
+
+
+def test_la_ruta_distingue_las_categorias_repetidas():
+    a = aula_con_dos_tareas()
+    for nombre, eid in ((f"{PRIMERA} / Tareas", "cg4"), (f"{SEGUNDA} / Tareas", "cg5")):
+        plan = planear(sobre_tareas(nombre), a)
+        tocadas = {op.eid for op in plan.operaciones}
+        hijos = {n.eid for n in a.hijos(eid)}
+        assert tocadas and tocadas <= hijos
+
+
+def test_la_ruta_admite_espacios_de_mas_pero_no_el_curso():
+    a = aula_con_dos_tareas()
+    plan = planear(sobre_tareas(f"  {SEGUNDA}  / Tareas"), a)
+    assert {op.eid for op in plan.operaciones} <= {"ig51", "ig52"}
+    assert error_de(sobre_tareas(f"Curso / {SEGUNDA} / Tareas"), a) == "CATEGORIA_AUSENTE"
+
+
+def test_una_ruta_que_no_existe_es_ausente():
+    a = aula_con_dos_tareas()
+    assert error_de(sobre_tareas("TERCERA / Tareas"), a) == "CATEGORIA_AUSENTE"
+    assert error_de(sobre_tareas(f"{SEGUNDA} / Práctica 3"), a) == "CATEGORIA_AUSENTE"
+
+
+def test_el_nombre_exacto_con_barra_gana_a_la_ruta():
+    a = arbol(
+        categoria("cg2", "A"),
+        categoria("cg3", "B", padre="cg2"),
+        nodo("ig31", "X", padre="cg3"),
+        categoria("cg4", "A / B"),
+        nodo("ig41", "Y", padre="cg4"),
+    )
+    esquema = EsquemaPonderacion((existente("A / B", (elemento("elemento", "Y", porcentaje=50),)),))
+    plan = planear(esquema, a)
+    assert {op.eid for op in plan.operaciones} <= {"ig41"}
+
+
+def test_una_nueva_dentro_de_una_ruta_y_mover_una_categoria_repetida():
+    a = aula_con_dos_tareas()
+    nueva = examen(
+        dentro_de=f"{SEGUNDA} / Tareas",
+        elementos=(elemento("elemento", "Práctica 3", peso=1),),
+    )
+    padre = existente(f"{SEGUNDA} / Tareas", (elemento("categoria", "EXAMEN_1EV", porcentaje=30),))
+    plan = planear(EsquemaPonderacion((nueva, padre)), a)
+    (crear,) = [op for op in plan.operaciones if op.tipo == "crear"]
+    assert crear.padre == "cg5"
+    # La «Tareas» de la segunda pasa a la primera como elemento de otra categoría.
+    mover = EsquemaPonderacion(
+        (existente(PRIMERA, (elemento("categoria", f"{SEGUNDA} / Tareas", porcentaje=40),)),)
+    )
+    plan = planear(mover, a)
+    assert any(op.eid == "cg5" for op in plan.operaciones)
+
+
+def test_lo_que_ve_el_docente_lleva_la_ruta_si_el_nombre_se_repite():
+    a = aula_con_dos_tareas()
+    plan = planear(sobre_tareas(f"{SEGUNDA} / Tareas"), a)
+    assert [c.nombre for c in plan.afectadas] == [f"{SEGUNDA} / Tareas"]
+    assert a.nombre_visible("cg2") == PRIMERA
+    assert a.nombre_visible("ig41") == "Práctica 1"
+    assert a.ruta("cg4") == (PRIMERA, "Tareas")

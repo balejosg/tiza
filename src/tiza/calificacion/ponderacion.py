@@ -12,11 +12,15 @@ import hashlib
 from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING
 
+from tiza.colocacion import nombre_que_distingue
+
 from .ponderacion_esquema import (
+    SEPARADOR_RUTA,
     ElementoPonderacion,
     EntradaPonderacion,
     ErrorPonderacion,
     EsquemaPonderacion,
+    categorias_nombradas,
 )
 
 if TYPE_CHECKING:
@@ -88,6 +92,45 @@ class ArbolPonderacion:
 
     def por_nombre(self, nombre: str) -> tuple[NodoPonderacion, ...]:
         return tuple(n for n in self.nodos if n.nombre == nombre)
+
+    def _cadena(self, eid: str) -> tuple[str, ...]:
+        """Los nombres desde la raíz del curso hasta ``eid``, los dos incluidos."""
+        nombres: list[str] = []
+        vistos: set[str] = set()
+        nodo = self.nodo(eid)
+        while nodo is not None and nodo.eid not in vistos:
+            vistos.add(nodo.eid)
+            nombres.append(nodo.nombre)
+            nodo = self.nodo(nodo.padre_eid) if nodo.padre_eid else None
+        return tuple(reversed(nombres))
+
+    def ruta(self, eid: str) -> tuple[str, ...]:
+        """Los nombres de las categorías por las que se llega a ``eid``, sin la raíz del curso."""
+        cadena = self._cadena(eid)
+        raiz = self.raiz()
+        return cadena[1:] if raiz is not None and len(cadena) > 1 else cadena
+
+    def categorias_que_nombra(self, referencia: str) -> tuple[NodoPonderacion, ...]:
+        """Las categorías que nombra ``referencia``: por su nombre o, si no, por su ruta (sin el
+        curso, como en ``estructura.json``)."""
+        categorias = [n for n in self.nodos if n.clase == "categoria"]
+        indices = categorias_nombradas(referencia, [self.ruta(n.eid) for n in categorias])
+        return tuple(categorias[i] for i in indices)
+
+    def nombre_visible(self, eid: str) -> str:
+        """El nombre que ve el docente: el del aula o, si otra categoría se llama igual, el
+        final de su ruta más corto que la distingue («PRIMERA EVALUACIÓN / Tareas»)."""
+        nodo = self.nodo(eid)
+        if nodo is None:
+            return ""
+        if nodo.clase != "categoria":
+            return nodo.nombre
+        otras = [
+            self.ruta(n.eid)
+            for n in self.nodos
+            if n.clase == "categoria" and n.nombre == nodo.nombre and n.eid != eid
+        ]
+        return nombre_que_distingue(self.ruta(eid), otras)
 
 
 # --- El plan: resolver lo que nombra el esquema, calcular los pesos y dar las operaciones ---
@@ -435,14 +478,17 @@ class _Planificador:
         return None
 
     def _categoria_por_nombre(self, nombre: str, ruta: str) -> NodoPonderacion:
-        coincidencias = [n for n in self.arbol.por_nombre(nombre) if n.clase == "categoria"]
+        coincidencias = self.arbol.categorias_que_nombra(nombre)
         if not coincidencias:
             raise self._error(
                 "CATEGORIA_AUSENTE", ruta, f"no hay una categoría «{nombre}» en el aula"
             )
         if len(coincidencias) > 1:
             raise self._error(
-                "CATEGORIA_AMBIGUA", ruta, f"hay varias categorías «{nombre}» en el aula"
+                "CATEGORIA_AMBIGUA",
+                ruta,
+                f"hay varias categorías «{nombre}» en el aula: nómbrala con su ruta, "
+                f"«Padre{SEPARADOR_RUTA}Hija»",
             )
         return coincidencias[0]
 
@@ -492,7 +538,7 @@ class _Planificador:
                     nodo,
                     metodo if metodo is not None else -1,
                     entrada.solo_no_vacias,
-                    nodo.nombre,
+                    self.arbol.nombre_visible(nodo.eid),
                 )
             if destino.nodo is not None:
                 if destino.nodo.eid in self.por_eid:
@@ -546,7 +592,7 @@ class _Planificador:
             nombre = nuevo.nombre
         else:
             nodo = self._nodo_de(elemento)
-            nombre = nodo.nombre
+            nombre = self.arbol.nombre_visible(nodo.eid)
         return _Elemento(
             ref,
             ruta,
@@ -726,7 +772,9 @@ class _Planificador:
                 actual = actual.padre
             bloqueante = actual.bloqueante if actual is not None else None
             if bloqueante is not None:
-                aviso = AvisoPonderacion("CATEGORIA_BLOQUEADA", bloqueante.nombre)
+                aviso = AvisoPonderacion(
+                    "CATEGORIA_BLOQUEADA", self.arbol.nombre_visible(bloqueante.eid)
+                )
                 if aviso not in avisos:
                     avisos.append(aviso)
         return avisos
@@ -1051,7 +1099,7 @@ class _Planificador:
                     visto.add(n.eid)
                     hijos.append(
                         HijoAfectado(
-                            n.nombre,
+                            self.arbol.nombre_visible(n.eid),
                             ref_por_eid.get(n.eid) if n.eid in mueve else None,
                             antes.get(n.eid),
                             None if n.eid in mueve else efectivo.get(n.eid),
@@ -1070,7 +1118,7 @@ class _Planificador:
                 )
             )
             if nodo is not None and nodo.tiene_notas:
-                con_notas.append(nodo.nombre)
+                con_notas.append(self.arbol.nombre_visible(nodo.eid))
 
         procesados = {d.eid for d in self.destinos if d.indice not in saltados}
         salidas = self._salidas(mueve, procesados, afectadas, con_notas)
@@ -1144,8 +1192,9 @@ class _Planificador:
                 continue
             if origen.eid not in origenes:
                 origenes.append(origen.eid)
-            if (nodo.tiene_notas or origen.tiene_notas) and origen.nombre not in salidas:
-                salidas.append(origen.nombre)
+            visible = self.arbol.nombre_visible(origen.eid)
+            if (nodo.tiene_notas or origen.tiene_notas) and visible not in salidas:
+                salidas.append(visible)
         for origen_eid in origenes:
             if origen_eid in procesados:
                 continue
@@ -1156,7 +1205,7 @@ class _Planificador:
             despues = _efectivos(origen.agregacion, [_pieza_actual(n) for n in quedan])
             hijos = tuple(
                 HijoAfectado(
-                    n.nombre,
+                    self.arbol.nombre_visible(n.eid),
                     self._ref_de_nodo(n.eid),
                     antes.get(n.eid),
                     despues.get(n.eid) if n.eid not in mueve else None,
@@ -1166,7 +1215,7 @@ class _Planificador:
             metodo = _nombre_metodo(origen.agregacion)
             afectadas.append(
                 CategoriaAfectada(
-                    origen.nombre,
+                    self.arbol.nombre_visible(origen.eid),
                     None,
                     metodo,
                     metodo,
@@ -1176,7 +1225,7 @@ class _Planificador:
                 )
             )
             if origen.tiene_notas:
-                con_notas.append(origen.nombre)
+                con_notas.append(self.arbol.nombre_visible(origen.eid))
         return salidas
 
     def _ref_de_nodo(self, eid: str) -> str | None:
@@ -1228,7 +1277,7 @@ class _Planificador:
         cambios = tuple(
             CambioAMano(
                 ref,
-                nodos[ref].nombre,
+                self.arbol.nombre_visible(nodos[ref].eid),
                 self._antes(nodos[ref]),
                 completo.despues.get(nodos[ref].eid),
             )
@@ -1261,7 +1310,9 @@ class _Planificador:
             bloqueantes += [e.bloqueante for e in destino.elementos if e.bloqueante is not None]
         avisos: list[AvisoPonderacion] = []
         for bloqueante in bloqueantes:
-            aviso = AvisoPonderacion("CATEGORIA_BLOQUEADA", bloqueante.nombre)
+            aviso = AvisoPonderacion(
+                "CATEGORIA_BLOQUEADA", self.arbol.nombre_visible(bloqueante.eid)
+            )
             if aviso not in avisos:
                 avisos.append(aviso)
         return avisos
@@ -1275,7 +1326,9 @@ class _Planificador:
                 continue
             nodo = self.arbol.nodo(eid)
             avisos.append(
-                AvisoPonderacion("CATEGORIA_NO_DECLARADA", nodo.nombre if nodo else idnumber)
+                AvisoPonderacion(
+                    "CATEGORIA_NO_DECLARADA", self.arbol.nombre_visible(eid) if nodo else idnumber
+                )
             )
         return avisos
 

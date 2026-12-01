@@ -101,6 +101,7 @@ def _calificador_para_estructura(
         categorias.append(
             {
                 "nombre": estado.texto_guardado(nodo.nombre),
+                "ruta": [estado.texto_guardado(nombre) for nombre in arbol.ruta(nodo.eid)],
                 "calculo": {
                     ponderacion.MEDIA_PONDERADA: "media_ponderada",
                     ponderacion.NATURAL: "natural",

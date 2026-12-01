@@ -941,11 +941,21 @@ def _validar_calificador_estructura(datos: Any) -> None:
     for categoria in _exigir_lista(datos["categorias"], "categorías"):
         if not isinstance(categoria, dict):
             raise ErrorInforme("TIPO_INCORRECTO", "cada categoría debe ser un objeto")
-        _exigir_campos(categoria, _CAMPOS_CATEGORIA, "categoría")
+        # «ruta» (los nombres desde debajo del curso hasta ella) falta en los ficheros de antes.
+        sin_ruta = {campo: valor for campo, valor in categoria.items() if campo != "ruta"}
+        _exigir_campos(sin_ruta, _CAMPOS_CATEGORIA, "categoría")
         for campo in ("nombre",):
             if not isinstance(categoria[campo], str):
                 raise ErrorInforme("TIPO_INCORRECTO", f"{campo} de la categoría debe ser texto")
             _exigir_texto(categoria[campo], campo)
+        if "ruta" in categoria:
+            ruta = _exigir_lista(categoria["ruta"], "ruta")
+            if not ruta:
+                raise ErrorInforme("VALOR_NO_PERMITIDO", "la ruta de la categoría está vacía")
+            for nombre in ruta:
+                if not isinstance(nombre, str):
+                    raise ErrorInforme("TIPO_INCORRECTO", "cada nombre de la ruta debe ser texto")
+                _exigir_texto(nombre, "nombre de la ruta")
         _exigir_opcion(categoria["calculo"], _CALCULOS, "calculo")
         _exigir_bool_o_nulo(categoria["solo_no_vacias"], "solo_no_vacias")
         _exigir_bool(categoria["bloqueada"], "bloqueada")

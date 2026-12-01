@@ -327,3 +327,18 @@ def test_el_modo_por_elementos_sigue_con_categorias_ajenas(tmp_path):
     )
     plan = publicacion.preparar_calificador(aula, CURSO, esquema, documentos, carpeta / ".tiza")
     assert plan.curso == CURSO
+
+
+def test_una_categoria_nombrada_por_su_ruta_se_lee_por_su_ultimo_nombre():
+    from calificacion.test_ponderacion import elemento, examen, existente
+
+    from tiza.calificacion.ponderacion_esquema import EsquemaPonderacion
+
+    esquema = EsquemaPonderacion(
+        (
+            examen(dentro_de="SEGUNDA / Tareas", elementos=()),
+            existente("PRIMERA / Tareas", (elemento("categoria", "A / Sub", porcentaje=10),)),
+        )
+    )
+    nombres = publicacion._nombres_de_ponderacion(esquema)
+    assert {"SEGUNDA / Tareas", "PRIMERA / Tareas", "Tareas", "A / Sub", "Sub"} <= set(nombres)

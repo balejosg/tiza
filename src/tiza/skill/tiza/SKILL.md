@@ -379,7 +379,7 @@ Si el docente pide montar el calificador del aula, o cambiar cómo se calcula su
 Si el docente quiere que una parte de la nota pese un porcentaje pero **no** quiere criterios en Moodle, no escribas `calificacion.yaml`: escribe un `ponderacion.yaml` y pásalo por el mismo `tiza calificador`. Solo retoca el calificador que ya tiene (crea una subcategoría dentro de una existente, mete actividades, fija método y pesos) y no monta el «Calificador de tiza».
 
 - **Pregunta siempre** el método (`media_ponderada` o `natural`), si la categoría nueva lleva «solo no vacías» y si el porcentaje es del total de la categoría.
-- **Nombres exactos**: pide `tiza estructura --calificador` y lee `.tiza/estructura.json` (versión 3) para las categorías, sus hijos y el porcentaje efectivo. Si no trae el calificador, pide esa lectura.
+- **Nombres exactos**: pide `tiza estructura --calificador` y lee `.tiza/estructura.json` (versión 3) para las categorías, sus hijos y el porcentaje efectivo. Si no trae el calificador, pide esa lectura. Si dos categorías se llaman igual, nómbrala por su `ruta` unida con « / » («PRIMERA EVALUACIÓN / Tareas»).
 - **Los dos modos no conviven por curso**: `TZ_TIZA` da `PONDERACION_CON_CALIFICADOR_DE_TIZA`; `TZP_` da `CALIFICADOR_CON_PONDERACION` al montar `calificacion.yaml`. Si están los dos ficheros, `tiza comprobar` avisa con `CALIFICACION_Y_PONDERACION`.
 - **No leas ni escribas notas**: `PESOS_CON_NOTAS` solo avisa de que el total de una categoría cambiará; `CAMBIADO_A_MANO` se pregunta aparte.
 - La guía completa y el ejemplo validado están en `guias/calificador.md` §8.

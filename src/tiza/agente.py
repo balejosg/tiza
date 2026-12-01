@@ -284,6 +284,7 @@ def _calificador_guardado(raiz: Path) -> CalificadorAula | None:
                 CategoriaAula(
                     nombre=categoria["nombre"],
                     calculo=categoria["calculo"],
+                    ruta=tuple(categoria.get("ruta", ())),
                     actividades=tuple(
                         (hijo["actividad"], hijo["nombre"], hijo["seccion"])
                         for hijo in hijos

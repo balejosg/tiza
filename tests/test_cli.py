@@ -759,6 +759,7 @@ class TestProcesarPeticion:
         calificador = datos["cursos"]["pruebas"]["calificador"]
         [cat] = calificador["categorias"]
         assert cat["nombre"] == "PRIMERA EVALUACIÓN"
+        assert cat["ruta"] == ["PRIMERA EVALUACIÓN"]
         assert cat["calculo"] == "media_ponderada" and cat["tiene_notas"] is True
         [hijo] = cat["hijos"]
         assert hijo == {

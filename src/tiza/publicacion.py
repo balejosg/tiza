@@ -55,7 +55,11 @@ from .calificacion.esquema import (
     Esquema,
     cargar_esquema,
 )
-from .calificacion.ponderacion_esquema import ErrorPonderacion, EsquemaPonderacion
+from .calificacion.ponderacion_esquema import (
+    ErrorPonderacion,
+    EsquemaPonderacion,
+    nombres_a_leer,
+)
 from .config import Config
 from .contenido import Documento, ErrorContenido, hash_documento
 from .estado import ErrorEstado
@@ -3780,9 +3784,9 @@ def _nombres_de_ponderacion(esquema: EsquemaPonderacion) -> tuple[str, ...]:
         if entrada.nueva:
             nombres[str(entrada.nombre)] = None
             if entrada.dentro_de not in nuevas:
-                nombres[str(entrada.dentro_de)] = None
+                nombres.update(dict.fromkeys(nombres_a_leer(str(entrada.dentro_de))))
         else:
-            nombres[str(entrada.categoria)] = None
+            nombres.update(dict.fromkeys(nombres_a_leer(str(entrada.categoria))))
         for elemento in entrada.elementos:
             referencia = elemento.referencia
             if referencia.clase == "fichero":
@@ -3790,6 +3794,8 @@ def _nombres_de_ponderacion(esquema: EsquemaPonderacion) -> tuple[str, ...]:
                     nombres[elemento.documento.nombre] = None
             elif referencia.clase == "categoria" and referencia.nombre in nuevas:
                 continue
+            elif referencia.clase == "categoria":
+                nombres.update(dict.fromkeys(nombres_a_leer(referencia.nombre)))
             else:
                 nombres[referencia.nombre] = None
     return tuple(nombres)

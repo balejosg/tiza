@@ -426,6 +426,10 @@ ponderacion:
   (versión 3) las categorías, su método, sus hijos y el porcentaje efectivo; el agente lo usa
   para copiar los nombres exactos. Sin esa lectura, `tiza comprobar` avisa con
   `CALIFICADOR_SIN_LEER`.
+- **Categorías con el mismo nombre**: si hay una «Tareas» en cada evaluación, se nombra por su
+  ruta, `"PRIMERA EVALUACIÓN / Tareas"` (cada categoría de `estructura.json` trae su `ruta`).
+  Vale en `categoria`, `dentro_de` y `{categoria: …}`; el nombre solo da `CATEGORIA_AMBIGUA`. En
+  la confirmación, una categoría con el nombre repetido sale también con su ruta.
 - **Confirmación**: en real ves el antes/después de cada categoría (también de los hijos que no
   nombras) y los avisos `PESOS_CON_NOTAS`, `CATEGORIA_BLOQUEADA` y `CAMBIADO_A_MANO`. Este
   último se pregunta aparte, después del «sí» al curso; con «no», se conserva tu cambio.

@@ -415,3 +415,38 @@ def test_prever_nueva_sin_patron_da_aviso_y_no_modifica_la_estructura() -> None:
     assert movimientos == ()
     assert sin == (SinColocar(-1, "SIN_PATRON", None),)
     assert estructura.secciones[0].cmids == (1,)
+
+
+def dos_tareas(*, bloqueada: bool = False) -> ArbolNotas:
+    """«Tareas» en Ev1 (cg11) y en Ev2 (cg21); la nota 3 está en la de Ev1."""
+    return arbol(
+        cat("cg10", "Ev1"),
+        FilaNota("cg11", "cg10", None, "Tareas"),
+        nota(1, "cg11"),
+        nota(3, "cg11"),
+        cat("cg20", "Ev2"),
+        FilaNota("cg21", "cg20", None, "Tareas", bloqueada=bloqueada),
+        nota(2, "cg21"),
+    )
+
+
+def test_una_categoria_repetida_se_nombra_con_su_ruta() -> None:
+    movimientos, sin = colocar(curso((1,), (2, 3)), dos_tareas(), [3])
+    assert sin == ()
+    (movimiento,) = movimientos
+    assert movimiento.categoria == "cg21"
+    assert movimiento.nombre_categoria == "Ev2 / Tareas"
+    assert movimiento.desde == "Ev1 / Tareas"
+
+
+def test_una_cerrada_repetida_tambien_lleva_su_ruta() -> None:
+    _, sin = colocar(curso((1,), (2, 3)), dos_tareas(bloqueada=True), [3])
+    assert sin == (SinColocar(3, "CERRADA", "Ev2 / Tareas"),)
+
+
+def test_nombre_visible() -> None:
+    notas = dos_tareas()
+    assert notas.nombre_visible("cg10") == "Ev1"
+    assert notas.nombre_visible("cg11") == "Ev1 / Tareas"
+    assert notas.nombre_visible("ig1") == "A1"
+    assert notas.nombre_visible("cg99") == ""
